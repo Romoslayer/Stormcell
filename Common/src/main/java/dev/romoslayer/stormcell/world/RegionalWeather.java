@@ -3,8 +3,8 @@ package dev.romoslayer.stormcell.world;
 import dev.romoslayer.stormcell.config.StormcellConfig;
 import dev.romoslayer.stormcell.mc.Versioned;
 import dev.romoslayer.stormcell.sim.LevelWeather;
+import dev.romoslayer.stormcell.util.Maths;
 import net.minecraft.core.BlockPos;
-import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelReader;
@@ -108,7 +108,7 @@ public final class RegionalWeather {
 		}
 		double precipitation = weather.precipitationAt(pos.getX() + 0.5, pos.getZ() + 0.5);
 		double span = Math.max(0.01, config.thresholds.heavyRain - config.thresholds.drizzle);
-		double chance = Mth.clamp((precipitation - config.thresholds.drizzle) / span, 0.25, 1.0);
+		double chance = Maths.clamp((precipitation - config.thresholds.drizzle) / span, 0.25, 1.0);
 		return random.nextDouble() < chance;
 	}
 }

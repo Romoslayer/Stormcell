@@ -132,6 +132,42 @@ class StormcellConfigTest {
 	}
 
 	@Test
+	void configsFromBeforeTheTemperatureOptionsStillLoad() {
+		// A 1.0.1 file: no [latitude] section and none of the newer daily-cycle keys
+		StringBuilder old = new StringBuilder();
+		boolean skipping = false;
+		for (String line : defaultsText().split("\n", -1)) {
+			String trimmed = line.trim();
+			if (trimmed.startsWith("[")) {
+				skipping = trimmed.equals("[latitude]");
+			}
+			boolean newKey = trimmed.startsWith("coldestTimeOfDay") || trimmed.startsWith("warmestTimeOfDay") || trimmed.startsWith("cloudDailySwingDamping")
+					|| trimmed.startsWith("biomeDailySwing") || trimmed.startsWith("daybreakLocalTime");
+			if (!skipping && !newKey) {
+				old.append(line).append('\n');
+			}
+		}
+		String text = old.toString().replace("dayNightTemperatureSwing = 0.1", "dayNightTemperatureSwing = 0.2");
+		StormcellConfig.Parsed parsed = StormcellConfig.parse(text);
+		assertNotNull(parsed.config());
+		assertTrue(parsed.problems().isEmpty(), parsed.problems().toString());
+		assertEquals(0.2, parsed.config().atmosphere.dayNightTemperatureSwing, "the existing swing key keeps its meaning");
+		assertEquals(new StormcellConfig.Atmosphere().coldestTimeOfDay, parsed.config().atmosphere.coldestTimeOfDay);
+		assertTrue(parsed.config().latitude.enabled);
+		assertEquals(StormcellConfig.Latitude.POLAR, parsed.config().latitude.beyondThePoles);
+	}
+
+	@Test
+	void temperatureOptionsAreChecked() {
+		StormcellConfig.Parsed parsed = StormcellConfig.parse("[latitude]\nbeyondThePoles = \"sideways\"\n[atmosphere]\ncoldestTimeOfDay = 9000\nwarmestTimeOfDay = 9000\n");
+		assertEquals(StormcellConfig.Latitude.POLAR, parsed.config().latitude.beyondThePoles);
+		assertTrue(mentions(parsed.problems(), "beyondThePoles"));
+		assertTrue(mentions(parsed.problems(), "coldestTimeOfDay"));
+		assertEquals(23500, parsed.config().atmosphere.coldestTimeOfDay);
+		assertEquals(StormcellConfig.Latitude.REPEAT, StormcellConfig.parse("[latitude]\nbeyondThePoles = \"Repeat\"\n").config().latitude.beyondThePoles);
+	}
+
+	@Test
 	void correctedFilesAreBackedUpBeforeRewriting() throws Exception {
 		Path file = this.dir.resolve("stormcell.toml");
 		String original = "[generaton]\nrainChanceMultiplier = 2.0\n[wind]\nmaximumWindSpeed = 4.0\n";

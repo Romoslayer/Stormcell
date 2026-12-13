@@ -3,6 +3,7 @@ package dev.romoslayer.stormcell.sync;
 import dev.romoslayer.stormcell.config.StormcellConfig;
 import dev.romoslayer.stormcell.mc.Versioned;
 import dev.romoslayer.stormcell.sim.LevelWeather;
+import dev.romoslayer.stormcell.util.Maths;
 import dev.romoslayer.stormcell.world.RegionalWeather;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -200,7 +201,7 @@ public final class PlayerWeatherSync {
 		if (storm < t.drizzle) {
 			return 0.0F;
 		}
-		return (float) Mth.clamp(Math.min(1.0, blend(storm, t.drizzle, t.thunderstorm, 0.15, 1.0)) * config.dryWeather.drySkyDarkness, 0.0, 1.0);
+		return (float) Maths.clamp(Math.min(1.0, blend(storm, t.drizzle, t.thunderstorm, 0.15, 1.0)) * config.dryWeather.drySkyDarkness, 0.0, 1.0);
 	}
 
 	/** Sky darkness (as a rain strength) in a dust storm. */
@@ -209,7 +210,7 @@ public final class PlayerWeatherSync {
 		if (!config.dryWeather.dustStorms || dust < threshold) {
 			return 0.0F;
 		}
-		return (float) Mth.clamp(blend(dust, threshold, 1.0, 0.2, 1.0) * config.dryWeather.dustSkyDarkness, 0.0, 1.0);
+		return (float) Maths.clamp(blend(dust, threshold, 1.0, 0.2, 1.0) * config.dryWeather.dustSkyDarkness, 0.0, 1.0);
 	}
 
 	private void sendChanges(ServerPlayer player, State state) {
@@ -254,7 +255,7 @@ public final class PlayerWeatherSync {
 		} else {
 			level = c.rainLevelAtThunderstorm;
 		}
-		return (float) Mth.clamp(level, 0.0, 1.0);
+		return (float) Maths.clamp(level, 0.0, 1.0);
 	}
 
 	/** The thunder strength (stormy sky) a client shows for a storm intensity. */
@@ -267,7 +268,7 @@ public final class PlayerWeatherSync {
 		if (storm <= t.thunderstorm) {
 			return (float) blend(storm, t.heavyRain, t.thunderstorm, 0.0, atStorm);
 		}
-		return (float) Mth.clamp(blend(storm, t.thunderstorm, 1.0, atStorm, 1.0), 0.0, 1.0);
+		return (float) Maths.clamp(blend(storm, t.thunderstorm, 1.0, atStorm, 1.0), 0.0, 1.0);
 	}
 
 	private static double blend(double value, double from, double to, double atFrom, double atTo) {

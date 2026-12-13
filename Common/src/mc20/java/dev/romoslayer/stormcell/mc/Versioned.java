@@ -1,11 +1,15 @@
 package dev.romoslayer.stormcell.mc;
 
 import com.google.gson.JsonObject;
+import com.mojang.brigadier.arguments.ArgumentType;
+import com.mojang.brigadier.arguments.DoubleArgumentType;
 import com.mojang.serialization.JsonOps;
 import java.util.function.Predicate;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.core.QuartPos;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -30,6 +34,7 @@ import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.LightningRodBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
@@ -128,6 +133,11 @@ public final class Versioned {
 		return Biome.NETWORK_CODEC.encodeStart(RegistryOps.create(JsonOps.INSTANCE, registries), biome).getOrThrow(false, message -> {}).getAsJsonObject();
 	}
 
+	/** A decimal command argument between min and max. */
+	public static ArgumentType<Double> doubleArg(double min, double max) {
+		return DoubleArgumentType.doubleArg(min, max);
+	}
+
 	/** Who may use /stormcell: operators at the game-master level. */
 	public static Predicate<CommandSourceStack> operators() {
 		return source -> source.hasPermission(Commands.LEVEL_GAMEMASTERS);
@@ -167,5 +177,18 @@ public final class Versioned {
 			bolt.setVisualOnly(visualOnly);
 			level.addFreshEntity(bolt);
 		}
+	}
+
+	/**
+	 * The biome the world generator puts at a block (never loads chunks). Above the terrain it is always the surface
+	 * biome, never a cave biome.
+	 */
+	public static Holder<Biome> uncachedBiome(ServerLevel level, int x, int y, int z) {
+		return level.getUncachedNoiseBiome(QuartPos.fromBlock(x), QuartPos.fromBlock(y), QuartPos.fromBlock(z));
+	}
+
+	/** Terrain height at a block column from the world generator (the first free block above the ground). */
+	public static int surfaceHeight(ServerLevel level, int x, int z) {
+		return level.getChunkSource().getGenerator().getBaseHeight(x, z, Heightmap.Types.WORLD_SURFACE_WG, level, level.getChunkSource().randomState());
 	}
 }

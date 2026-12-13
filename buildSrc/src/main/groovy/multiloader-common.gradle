@@ -10,6 +10,9 @@ group = project.group
 // classes compiled for one Java version never mix with another's.
 layout.buildDirectory = layout.projectDirectory.dir("build/${generation}")
 sourceSets.main.java.srcDir "src/${generation}/java"
+// The few differences inside a generation (26.4 reworked commands and biome lookups) live in src/version/<mc>; only the
+// folder for the version being built is compiled
+sourceSets.main.java.srcDir "src/version/${mc_version}/java"
 sourceSets.main.resources.srcDir "src/${generation}/resources"
 
 base {

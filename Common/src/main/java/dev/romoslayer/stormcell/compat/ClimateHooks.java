@@ -4,11 +4,11 @@ import dev.romoslayer.stormcell.Stormcell;
 import dev.romoslayer.stormcell.api.ClimateModifierProvider;
 import dev.romoslayer.stormcell.api.ClimateModifiers;
 import dev.romoslayer.stormcell.config.StormcellConfig;
+import dev.romoslayer.stormcell.util.Maths;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.util.Mth;
 import net.minecraft.world.level.biome.Biome;
 
 /** Collects the climate modifiers from every registered provider and the built-in Seasonfall bridge. */
@@ -39,7 +39,7 @@ public final class ClimateHooks {
 			}
 		}
 		if (config.seasonfallBridge) {
-			result = result.combine(sanitize(SeasonfallBridge.modifiers(level, biome)));
+			result = result.combine(sanitize(SeasonfallBridge.modifiers(level, pos, biome)));
 		}
 		// Each answer was checked, but several large ones multiplied together can still overflow
 		return clamp(result.scaled((float) config.seasonalStrength));
@@ -56,9 +56,9 @@ public final class ClimateHooks {
 		if (modifiers == ClimateModifiers.NONE) {
 			return modifiers;
 		}
-		return new ClimateModifiers(Mth.clamp(orIfNaN(modifiers.temperatureOffset(), 0.0F), -5.0F, 5.0F),
-				Mth.clamp(orIfNaN(modifiers.humidityMultiplier(), 1.0F), 0.0F, 20.0F), Mth.clamp(orIfNaN(modifiers.precipitationMultiplier(), 1.0F), 0.0F, 20.0F),
-				Mth.clamp(orIfNaN(modifiers.stormProbabilityMultiplier(), 1.0F), 0.0F, 20.0F));
+		return new ClimateModifiers(Maths.clamp(orIfNaN(modifiers.temperatureOffset(), 0.0F), -5.0F, 5.0F),
+				Maths.clamp(orIfNaN(modifiers.humidityMultiplier(), 1.0F), 0.0F, 20.0F), Maths.clamp(orIfNaN(modifiers.precipitationMultiplier(), 1.0F), 0.0F, 20.0F),
+				Maths.clamp(orIfNaN(modifiers.stormProbabilityMultiplier(), 1.0F), 0.0F, 20.0F));
 	}
 
 	private static ClimateModifiers sanitize(ClimateModifiers modifiers) {

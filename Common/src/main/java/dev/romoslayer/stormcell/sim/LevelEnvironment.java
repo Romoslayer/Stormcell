@@ -3,26 +3,26 @@ package dev.romoslayer.stormcell.sim;
 import dev.romoslayer.stormcell.api.ClimateModifiers;
 import dev.romoslayer.stormcell.climate.BiomeClimate;
 import dev.romoslayer.stormcell.compat.ClimateHooks;
+import dev.romoslayer.stormcell.compat.DaybreakBridge;
+import dev.romoslayer.stormcell.config.StormcellConfig;
 import dev.romoslayer.stormcell.mc.Versioned;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.QuartPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.level.levelgen.Heightmap;
 
 /** A real dimension, as seen by the weather simulation. */
 public final class LevelEnvironment implements WeatherEnvironment {
 	private final ServerLevel level;
 	private final Thread serverThread;
-	private final int sampleQuartY;
+	private final int sampleY;
 
 	public LevelEnvironment(ServerLevel level) {
 		this.level = level;
 		this.serverThread = level.getServer().getRunningThread();
 		// High above the terrain the biome source always answers with the surface biome, never a cave biome
-		this.sampleQuartY = QuartPos.fromBlock(Math.min(Versioned.maxY(level) - 1, level.getSeaLevel() + 160));
+		this.sampleY = Math.min(Versioned.maxY(level) - 1, level.getSeaLevel() + 160);
 	}
 
 	public ServerLevel level() {
@@ -46,14 +46,13 @@ public final class LevelEnvironment implements WeatherEnvironment {
 
 	@Override
 	public BiomeClimate climateAt(int x, int z) {
-		return BiomeClimate.of(this.level.getUncachedNoiseBiome(QuartPos.fromBlock(x), this.sampleQuartY, QuartPos.fromBlock(z)), this.level.registryAccess());
+		return BiomeClimate.of(Versioned.uncachedBiome(this.level, x, this.sampleY, z), this.level.registryAccess());
 	}
 
 	@Override
 	public int terrainHeight(int x, int z) {
 		try {
-			return this.level.getChunkSource().getGenerator().getBaseHeight(x, z, Heightmap.Types.WORLD_SURFACE_WG, this.level,
-					this.level.getChunkSource().randomState());
+			return Versioned.surfaceHeight(this.level, x, z);
 		} catch (RuntimeException e) {
 			return UNKNOWN_HEIGHT;
 		}
@@ -80,6 +79,17 @@ public final class LevelEnvironment implements WeatherEnvironment {
 	@Override
 	public long dayTime() {
 		return Versioned.dayTime(this.level);
+	}
+
+	@Override
+	public long localTimeOfDay(double x) {
+		if (StormcellConfig.get().atmosphere.daybreakLocalTime) {
+			long local = DaybreakBridge.localSolarTimeOfDay(this.level, x);
+			if (local >= 0L) {
+				return local;
+			}
+		}
+		return Math.floorMod(this.dayTime(), 24000L);
 	}
 
 	@Override

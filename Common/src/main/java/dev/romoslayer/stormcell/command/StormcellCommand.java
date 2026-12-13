@@ -2,7 +2,6 @@ package dev.romoslayer.stormcell.command;
 
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.DoubleArgumentType;
-import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
@@ -10,6 +9,7 @@ import com.mojang.brigadier.exceptions.DynamicCommandExceptionType;
 import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
 import dev.romoslayer.stormcell.Stormcell;
 import dev.romoslayer.stormcell.api.LocalWeather;
+import dev.romoslayer.stormcell.climate.LatitudeModel;
 import dev.romoslayer.stormcell.config.StormcellConfig;
 import dev.romoslayer.stormcell.mc.Versioned;
 import dev.romoslayer.stormcell.sim.LevelWeather;
@@ -19,11 +19,12 @@ import dev.romoslayer.stormcell.sync.ClientWeatherView;
 import dev.romoslayer.stormcell.sync.PlayerWeatherSync;
 import dev.romoslayer.stormcell.world.RegionalWeather;
 import java.util.List;
+import java.util.LinkedHashMap;
 import java.util.Locale;
+import java.util.Map;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -38,11 +39,16 @@ import net.minecraft.world.phys.Vec3;
 public final class StormcellCommand {
 	private static final SimpleCommandExceptionType NOT_MANAGED = new SimpleCommandExceptionType(
 			Component.literal("Stormcell is not running the weather in this dimension"));
-	private static final DynamicCommandExceptionType UNKNOWN_KIND = new DynamicCommandExceptionType(
-			kind -> Component.literal("Unknown storm kind '" + kind + "' (use shower, rain, thunderstorm or dust)"));
 	private static final DynamicCommandExceptionType STORM_LIMIT = new DynamicCommandExceptionType(
 			limit -> Component.literal("The storm limit (" + limit + ") is reached; clear some storms or raise performance.maximumStormSystems"));
-	private static final List<String> KINDS = List.of("shower", "rain", "thunderstorm", "dust");
+	private static final Map<String, StormSystem.Kind> KINDS = new LinkedHashMap<>();
+
+	static {
+		KINDS.put("shower", StormSystem.Kind.SHOWER);
+		KINDS.put("rain", StormSystem.Kind.RAIN_SYSTEM);
+		KINDS.put("thunderstorm", StormSystem.Kind.THUNDERSTORM);
+		KINDS.put("dust", StormSystem.Kind.DUST_STORM);
+	}
 
 	private StormcellCommand() {
 	}
@@ -51,15 +57,10 @@ public final class StormcellCommand {
 		LiteralArgumentBuilder<CommandSourceStack> root = Commands.literal(Stormcell.MOD_ID)
 				.requires(Versioned.operators())
 				.then(Commands.literal("info").executes(StormcellCommand::info))
-				.then(Commands.literal("spawn")
-						.then(Commands.argument("kind", StringArgumentType.word())
-								.suggests((context, builder) -> SharedSuggestionProvider.suggest(KINDS, builder))
-								.executes(context -> spawn(context, Double.NaN))
-								.then(Commands.argument("intensity", DoubleArgumentType.doubleArg(0.05, 1.0))
-										.executes(context -> spawn(context, DoubleArgumentType.getDouble(context, "intensity"))))))
+				.then(spawnNode())
 				.then(Commands.literal("clear")
 						.executes(context -> clear(context, -1.0))
-						.then(Commands.argument("radius", DoubleArgumentType.doubleArg(1.0))
+						.then(Commands.argument("radius", Versioned.doubleArg(1.0, Double.MAX_VALUE))
 								.executes(context -> clear(context, DoubleArgumentType.getDouble(context, "radius")))))
 				.then(Commands.literal("client")
 						.then(Commands.argument("player", EntityArgument.player()).executes(StormcellCommand::client)))
@@ -71,7 +72,7 @@ public final class StormcellCommand {
 		dispatcher.register(root);
 	}
 
-	private static LevelWeather weather(CommandSourceStack source) throws CommandSyntaxException {
+	static LevelWeather weather(CommandSourceStack source) throws CommandSyntaxException {
 		LevelWeather weather = RegionalWeather.weather(source.getLevel());
 		if (weather == null) {
 			throw NOT_MANAGED.create();
@@ -96,6 +97,13 @@ public final class StormcellCommand {
 						local.precipitationIntensity(), local.dustIntensity())).withStyle(ChatFormatting.GRAY)), false);
 		source.sendSuccess(() -> Component.literal(String.format(Locale.ROOT, "Temperature %.2f, humidity %.2f, pressure %.0f hPa",
 				local.temperature(), local.humidity(), local.pressure())).withStyle(ChatFormatting.GRAY), false);
+		LevelWeather.TemperatureParts parts = weather.temperatureParts(pos.x, pos.z);
+		long clock = parts.localTimeOfDay();
+		// 0 ticks is 6:00 in the morning
+		long minutes = Math.floorMod(clock * 60L / 1000L + 6L * 60L, 24L * 60L);
+		String place = config.latitude.enabled ? String.format(Locale.ROOT, ", latitude %s", latitudeText(LatitudeModel.latitude(pos.z, config.latitude))) : "";
+		source.sendSuccess(() -> Component.literal(String.format(Locale.ROOT, "Local time %02d:%02d%s (time of day %+.2f, latitude %+.2f)", minutes / 60,
+				minutes % 60, place, parts.daily(), parts.latitude())).withStyle(ChatFormatting.GRAY), false);
 		source.sendSuccess(() -> Component.literal(String.format(Locale.ROOT, "Wind %.1f blocks/s towards %s (prevailing %.1f towards %s)",
 				local.windSpeed(), compass(local.windDirectionDegrees()), weather.windSpeed(), compass(weather.windAngleDegrees())))
 				.withStyle(ChatFormatting.GRAY), false);
@@ -104,17 +112,26 @@ public final class StormcellCommand {
 		return 1;
 	}
 
-	private static int spawn(CommandContext<CommandSourceStack> context, double intensity) throws CommandSyntaxException {
+	/**
+	 * spawn &lt;shower|rain|thunderstorm|dust&gt; [intensity]. The kinds are plain literals rather than a word with custom
+	 * suggestions: every game version completes literals by itself, while custom suggestion providers changed shape in
+	 * 26.4 (a plain one there breaks the command list sent to joining players).
+	 */
+	private static LiteralArgumentBuilder<CommandSourceStack> spawnNode() {
+		LiteralArgumentBuilder<CommandSourceStack> spawn = Commands.literal("spawn");
+		for (Map.Entry<String, StormSystem.Kind> entry : KINDS.entrySet()) {
+			StormSystem.Kind kind = entry.getValue();
+			spawn.then(Commands.literal(entry.getKey())
+					.executes(context -> spawn(context, kind, Double.NaN))
+					.then(Commands.argument("intensity", Versioned.doubleArg(0.05, 1.0))
+							.executes(context -> spawn(context, kind, DoubleArgumentType.getDouble(context, "intensity")))));
+		}
+		return spawn;
+	}
+
+	private static int spawn(CommandContext<CommandSourceStack> context, StormSystem.Kind kind, double intensity) throws CommandSyntaxException {
 		CommandSourceStack source = context.getSource();
 		LevelWeather weather = weather(source);
-		String name = StringArgumentType.getString(context, "kind").toLowerCase(Locale.ROOT);
-		StormSystem.Kind kind = switch (name) {
-			case "shower" -> StormSystem.Kind.SHOWER;
-			case "rain" -> StormSystem.Kind.RAIN_SYSTEM;
-			case "thunderstorm" -> StormSystem.Kind.THUNDERSTORM;
-			case "dust" -> StormSystem.Kind.DUST_STORM;
-			default -> throw UNKNOWN_KIND.create(name);
-		};
 		Vec3 pos = source.getPosition();
 		StormSystem storm = weather.spawnStorm(kind, pos.x, pos.z, intensity, -1L, LevelWeather.Overflow.REJECT);
 		if (storm == null) {
@@ -235,6 +252,23 @@ public final class StormcellCommand {
 			return "Cloudy";
 		}
 		return "Clear";
+	}
+
+	/** For live tests: the simulated temperature at a spot and its parts, with three decimals. */
+	static String temperatureDetails(LevelWeather weather, double x, double z) {
+		LocalWeather local = weather.localWeather(x, z);
+		LevelWeather.TemperatureParts parts = weather.temperatureParts(x, z);
+		StormcellConfig.Latitude latitude = StormcellConfig.get().latitude;
+		return String.format(Locale.ROOT, "temperature at %.0f %.0f: %.3f, local time %d, time of day %+.3f, latitude %+.3f (%s)", x, z, local.temperature(),
+				parts.localTimeOfDay(), parts.daily(), parts.latitude(), latitudeText(LatitudeModel.latitude(z, latitude)));
+	}
+
+	private static String latitudeText(double latitude) {
+		double degrees = LatitudeModel.degrees(latitude);
+		if (Math.abs(degrees) < 0.5) {
+			return "0° (equator)";
+		}
+		return String.format(Locale.ROOT, "%.0f° %s",Math.abs(degrees), degrees < 0.0 ? "N" : "S");
 	}
 
 	private static String compass(double yawDegrees) {

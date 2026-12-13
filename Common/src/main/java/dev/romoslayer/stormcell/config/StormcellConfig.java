@@ -70,6 +70,10 @@ public final class StormcellConfig {
 			game's own height cooling; Stormcell follows the same rule by default so what players see matches what
 			happens (snow piling up, cauldrons filling, mobs getting wet).""")
 	public Elevation elevation = new Elevation();
+	@Comment("""
+			North-south climate. The world gets an equator and two poles along the Z axis: the further from the
+			equator, the colder, and with Seasonfall the stronger the seasons (opposite in the two halves).""")
+	public Latitude latitude = new Latitude();
 	@Comment("Lightning only strikes under thunderstorms, more often the stronger the storm.")
 	public Lightning lightning = new Lightning();
 	@Comment("""
@@ -292,12 +296,80 @@ public final class StormcellConfig {
 		@Comment("How far regional moisture swings above and below each biome's normal humidity.")
 		@Range(min = 0, max = 1)
 		public double moistureVariation = 0.2;
-		@Comment("Temperature swing between night and mid-afternoon (vanilla temperature scale).")
+		@Comment("""
+				How far the air warms above its daily average in the warmest hour and cools below it in the coldest
+				(vanilla temperature scale). Only the weather simulation follows the daily swing: snow on the ground
+				does not, so it never melts and refreezes every day.""")
 		@Range(min = 0, max = 1)
 		public double dayNightTemperatureSwing = 0.1;
+		@Comment("Time of day of the coldest hour, in ticks (0 = sunrise, 6000 = noon, 18000 = midnight).")
+		@Range(min = 0, max = 23999)
+		public int coldestTimeOfDay = 23500;
+		@Comment("Time of day of the warmest hour, in ticks. Mid-afternoon: the ground keeps warming for a while after noon.")
+		@Range(min = 0, max = 23999)
+		public int warmestTimeOfDay = 8000;
+		@Comment("""
+				How much a full cloud cover flattens the daily swing (clouds keep days cooler and nights milder).
+				0 ignores clouds; 0.6 leaves 40% of the swing under thick cloud or rain.""")
+		@Range(min = 0, max = 1)
+		public double cloudDailySwingDamping = 0.6;
+		@Comment("Dry land swings more between day and night, humid land less, open water much less.")
+		public boolean biomeDailySwing = true;
+		@Comment("""
+				With Daybreak installed, follow its local solar time, so the afternoon warmth (and afternoon storms)
+				travel from east to west with the sun. Without Daybreak the world's time of day is used.""")
+		public boolean daybreakLocalTime = true;
 		@Comment("Biome temperature from which convective storms become likely (plains are 0.8, deserts 2.0).")
 		@Range(min = -1, max = 3)
 		public double convectionTemperature = 0.5;
+	}
+
+	public static final class Latitude {
+		public static final String POLAR = "polar";
+		public static final String REPEAT = "repeat";
+
+		@Comment("Latitude shapes the climate: colder toward the poles. North is negative Z, south is positive Z.")
+		public boolean enabled = true;
+		@Comment("Z coordinate of the equator.")
+		@Range(min = -30000000, max = 30000000)
+		public double equatorZ = 0.0;
+		@Comment("Blocks from the equator to each pole.")
+		@Range(min = 1000, max = 30000000)
+		public double poleDistanceBlocks = 20000.0;
+		@Comment("""
+				What lies beyond the poles:
+				  polar   it stays as cold as at the pole
+				  repeat  it warms up again toward another equator, then cools toward another pole, and so on""")
+		public String beyondThePoles = POLAR;
+		@Comment("Added to biome temperatures at the equator (vanilla scale: 0.15 is freezing, plains are 0.8).")
+		@Range(min = -2, max = 2)
+		public double equatorTemperatureOffset = 0.0;
+		@Comment("""
+				Added to biome temperatures at the poles. The change grows slowly near the equator and fastest in the
+				middle latitudes. Biomes keep their character: frozen biomes are never warmed out of the snow and
+				deserts stay hot.""")
+		@Range(min = -2, max = 2)
+		public double poleTemperatureOffset = -0.7;
+		@Comment("""
+				Let latitude decide between rain and snow on the ground too: snow piles up and water freezes in cold
+				places far from the equator (this only ever makes places colder). Vanilla clients cannot be told
+				about it, so players there see rain falling while snow settles. Seasonfall's thaw takes it into
+				account. When false, latitude only changes the weather simulation (storm types and how often storms
+				form).""")
+		public boolean affectsGroundSnow = true;
+		@Comment("""
+				With Seasonfall: how strong the seasons are at the equator, in the middle latitudes they are as
+				Seasonfall makes them (1), and at the poles. Only the weather simulation follows this.""")
+		@Range(min = 0, max = 3)
+		public double seasonStrengthAtEquator = 0.3;
+		@Range(min = 0, max = 3)
+		public double seasonStrengthAtPoles = 1.6;
+		@Comment("""
+				With Seasonfall: the southern half of the world has summer while the north has winter, blending
+				smoothly across the equator. Only the weather simulation follows this: Seasonfall's own snow, ice and
+				leaf colours keep one calendar for the whole world. Needs a Seasonfall version that can report the
+				climate of any time of year; with older versions the whole world shares one season.""")
+		public boolean oppositeSeasons = true;
 	}
 
 	public static final class Biomes {
@@ -671,6 +743,18 @@ public final class StormcellConfig {
 			problems.add("[thresholds] must increase from cloudy to thunderstorm; using the defaults");
 			this.thresholds = new Thresholds();
 		}
+		if (this.atmosphere.coldestTimeOfDay == this.atmosphere.warmestTimeOfDay) {
+			problems.add("atmosphere.coldestTimeOfDay and warmestTimeOfDay are the same; using the defaults");
+			Atmosphere defaults = new Atmosphere();
+			this.atmosphere.coldestTimeOfDay = defaults.coldestTimeOfDay;
+			this.atmosphere.warmestTimeOfDay = defaults.warmestTimeOfDay;
+		}
+		String beyond = this.latitude.beyondThePoles == null ? "" : this.latitude.beyondThePoles.trim().toLowerCase(java.util.Locale.ROOT);
+		if (!beyond.equals(Latitude.POLAR) && !beyond.equals(Latitude.REPEAT)) {
+			problems.add("latitude.beyondThePoles must be \"polar\" or \"repeat\"; using \"polar\"");
+			beyond = Latitude.POLAR;
+		}
+		this.latitude.beyondThePoles = beyond;
 		if (this.biomeOverrides == null) {
 			this.biomeOverrides = new LinkedHashMap<>();
 		}

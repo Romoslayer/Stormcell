@@ -4,8 +4,11 @@ import dev.romoslayer.stormcell.Stormcell;
 import dev.romoslayer.stormcell.api.ClimateModifiers;
 import dev.romoslayer.stormcell.api.LocalWeather;
 import dev.romoslayer.stormcell.climate.BiomeClimate;
+import dev.romoslayer.stormcell.climate.DailyCycle;
+import dev.romoslayer.stormcell.climate.LatitudeModel;
 import dev.romoslayer.stormcell.config.StormcellConfig;
 import dev.romoslayer.stormcell.persist.WeatherState;
+import dev.romoslayer.stormcell.util.Maths;
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
@@ -192,7 +195,7 @@ public final class LevelWeather {
 			this.creationQueueIndex = 0;
 			this.publishSnapshot();
 		}
-		this.windSpeed = Mth.clamp(this.windSpeed, config.wind.minimumWindSpeed, config.wind.maximumWindSpeed);
+		this.windSpeed = Maths.clamp(this.windSpeed, config.wind.minimumWindSpeed, config.wind.maximumWindSpeed);
 		this.ticksUntilStep = 1;
 		this.changes++;
 	}
@@ -207,7 +210,7 @@ public final class LevelWeather {
 		this.windAngle = Mth.wrapDegrees(Math.toDegrees(this.windAngle)) * Mth.DEG_TO_RAD;
 		double mean = (wind.minimumWindSpeed + wind.maximumWindSpeed) * 0.5;
 		this.windSpeed += (mean - this.windSpeed) * 0.03 * minutes + this.random.nextGaussian() * wind.windSpeedChangeRate * root;
-		this.windSpeed = Mth.clamp(this.windSpeed, wind.minimumWindSpeed, wind.maximumWindSpeed);
+		this.windSpeed = Maths.clamp(this.windSpeed, wind.minimumWindSpeed, wind.maximumWindSpeed);
 		double speed = wind.windEnabled ? this.windSpeed : wind.calmDriftSpeed;
 		// Pressure and moisture patterns drift with the prevailing wind, a little slower than the storms themselves
 		this.fieldOffsetX += -Math.sin(this.windAngle) * speed * 0.5 * dt / 20.0;
@@ -233,8 +236,8 @@ public final class LevelWeather {
 		double variation = wind.localWindVariation;
 		if (variation > 0.0) {
 			double t = this.simTicks / 48000.0;
-			double n1 = Mth.clamp(this.windNoise.sample(x / 3500.0, t, z / 3500.0) * 1.6, -1.0, 1.0);
-			double n2 = Mth.clamp(this.windNoise.sample(x / 3500.0 + 31.7, t + 5.0, z / 3500.0 - 12.3) * 1.6, -1.0, 1.0);
+			double n1 = Maths.clamp(this.windNoise.sample(x / 3500.0, t, z / 3500.0) * 1.6, -1.0, 1.0);
+			double n2 = Maths.clamp(this.windNoise.sample(x / 3500.0 + 31.7, t + 5.0, z / 3500.0 - 12.3) * 1.6, -1.0, 1.0);
 			angle += n1 * variation * Math.PI / 3.0;
 			speed *= 1.0 + n2 * variation * 0.5;
 		}
@@ -246,20 +249,24 @@ public final class LevelWeather {
 	private double pressureField(StormcellConfig config, double x, double z) {
 		double size = config.atmosphere.pressureSystemSizeBlocks;
 		double t = this.simTicks / (config.atmosphere.pressureSystemLifetimeMinutes * TICKS_PER_MINUTE);
-		return Mth.clamp(this.pressureNoise.fractal((x - this.fieldOffsetX) / size, t, (z - this.fieldOffsetZ) / size) * 1.7, -1.0, 1.0);
+		return Maths.clamp(this.pressureNoise.fractal((x - this.fieldOffsetX) / size, t, (z - this.fieldOffsetZ) / size) * 1.7, -1.0, 1.0);
 	}
 
 	/** -1 (unusually dry spell) to 1 (unusually moist). */
 	private double moistureField(StormcellConfig config, double x, double z) {
 		double size = config.atmosphere.pressureSystemSizeBlocks * 0.7;
 		double t = this.simTicks / (config.atmosphere.pressureSystemLifetimeMinutes * TICKS_PER_MINUTE) * 1.3;
-		return Mth.clamp(this.moistureNoise.fractal((x - this.fieldOffsetX) / size + 40.0, t, (z - this.fieldOffsetZ) / size) * 1.7, -1.0, 1.0);
+		return Maths.clamp(this.moistureNoise.fractal((x - this.fieldOffsetX) / size + 40.0, t, (z - this.fieldOffsetZ) / size) * 1.7, -1.0, 1.0);
 	}
 
-	/** -1 at night to 1 in mid-afternoon. */
-	private double dayCycle() {
-		long time = Math.floorMod(this.environment.dayTime(), 24000L);
-		return Math.cos((time - 8000.0) / 24000.0 * Math.PI * 2.0);
+	/** -1 in the coldest hour (before sunrise) to 1 in the warmest (mid-afternoon), at the local time of a block X. */
+	private double dailyCycle(StormcellConfig config, double x) {
+		return DailyCycle.shape(this.environment.localTimeOfDay(x), config.atmosphere.coldestTimeOfDay, config.atmosphere.warmestTimeOfDay);
+	}
+
+	/** The daily cycle over the middle of a cell. */
+	private double dailyCycle(StormcellConfig config, WeatherCell cell) {
+		return this.dailyCycle(config, cell.cx * (double) this.cellSize + this.cellSize * 0.5);
 	}
 
 	// ---- Cells: which exist, which are active, and creating them
@@ -481,6 +488,12 @@ public final class LevelWeather {
 		float[] humidityScale = new float[count];
 		double biomeTemperature = 0.0;
 		double biomeHumidity = 0.0;
+		int waterPoints = 0;
+		// Latitude is worked out once per cell: it hardly changes across a few hundred blocks
+		StormcellConfig.Latitude latitude = config.latitude;
+		double latitudeOffset = latitude.enabled ? LatitudeModel.temperatureOffset(LatitudeModel.latitude(centerZ, latitude), latitude) : 0.0;
+		double snowThreshold = config.elevation.snowTemperatureThreshold;
+		double unshifted = 0.0;
 		double seasonPrecipitation = 0.0;
 		double seasonStorm = 0.0;
 		for (int i = 0; i < count; i++) {
@@ -489,7 +502,10 @@ public final class LevelWeather {
 			int sz = (int) (cell.cz * (double) this.cellSize + (i / n + 0.5) * spacing);
 			ClimateModifiers modifiers = this.environment.modifiers(sx, sz, climate);
 			humidityScale[i] = modifiers.humidityMultiplier();
-			biomeTemperature += climate.temperature() + modifiers.temperatureOffset();
+			double sampleTemperature = climate.temperature() + modifiers.temperatureOffset();
+			unshifted += sampleTemperature;
+			biomeTemperature += latitudeOffset == 0.0 ? sampleTemperature : LatitudeModel.adjust(sampleTemperature, latitudeOffset, snowThreshold);
+			waterPoints += climate.water() ? 1 : 0;
 			biomeHumidity += climate.humidity() * modifiers.humidityMultiplier();
 			seasonPrecipitation += modifiers.precipitationMultiplier();
 			seasonStorm += modifiers.stormProbabilityMultiplier();
@@ -499,19 +515,25 @@ public final class LevelWeather {
 
 		// Humidity: the biomes' own, swung up or down by regional moisture, minus what recent rain took out
 		double anomaly = atmosphere.humidityEnabled ? this.moistureField(config, centerX, centerZ) * atmosphere.moistureVariation * atmosphere.humidityInfluence : 0.0;
-		cell.humidity = atmosphere.humidityEnabled ? (float) Mth.clamp((biomeHumidity / count + anomaly) * (1.0 - cell.depletion), 0.0, 1.0) : 0.5F;
+		cell.humidity = atmosphere.humidityEnabled ? (float) Maths.clamp((biomeHumidity / count + anomaly) * (1.0 - cell.depletion), 0.0, 1.0) : 0.5F;
 
-		// Temperature: biome temperature, cooled with height, warmed in the afternoon
+		// Temperature: biome temperature (with the seasons and latitude), cooled with height, warmed in the afternoon
 		if (atmosphere.temperatureEnabled) {
 			double temperature = biomeTemperature / count;
+			cell.latitudeTemperature = (float) ((biomeTemperature - unshifted) / count);
 			if (config.elevation.elevationTemperatureEnabled && cell.elevation > 17.0F) {
 				temperature -= (cell.elevation - 17.0F) * (0.05 / 40.0 + config.elevation.extraTemperatureLossPerBlock);
 			}
-			temperature += this.dayCycle() * atmosphere.dayNightTemperatureSwing;
+			double daily = this.dailyCycle(config, centerX) * atmosphere.dayNightTemperatureSwing
+					* DailyCycle.swingFactor(cloudCover(cell.samples), cell.humidity, (double) waterPoints / count, atmosphere);
+			cell.dailyTemperature = (float) daily;
+			temperature += daily;
 			temperature += this.temperatureNoise.sample(centerX / 2000.0, this.simTicks / 36000.0, centerZ / 2000.0) * 0.08;
 			cell.temperature = (float) temperature;
 		} else {
 			cell.temperature = 0.8F;
+			cell.dailyTemperature = 0.0F;
+			cell.latitudeTemperature = 0.0F;
 		}
 
 		// Find the storms that can reach this cell at all, then fill in the samples
@@ -541,7 +563,7 @@ public final class LevelWeather {
 			double pz = cell.cz * (double) this.cellSize + (i / n + 0.5) * spacing;
 			float aloft = combine(nearby, px, pz);
 			float sampleHumidity = atmosphere.humidityEnabled
-					? (float) Mth.clamp((cell.climate[i].humidity() * humidityScale[i] + anomaly) * (1.0 - cell.depletion * 0.5), 0.0, 1.0)
+					? (float) Maths.clamp((cell.climate[i].humidity() * humidityScale[i] + anomaly) * (1.0 - cell.depletion * 0.5), 0.0, 1.0)
 					: 0.5F;
 			float ground = aloft;
 			if (biomeGround) {
@@ -676,7 +698,7 @@ public final class LevelWeather {
 			WeatherCell below = this.cells.get(WeatherCell.key(Math.floorDiv((int) Math.floor(storm.x), this.cellSize),
 					Math.floorDiv((int) Math.floor(storm.z), this.cellSize)));
 			double humidity = below == null ? 0.5 : below.humidity;
-			double support = Mth.clamp((humidity - 0.15) / 0.5, 0.0, 1.2);
+			double support = Maths.clamp((humidity - 0.15) / 0.5, 0.0, 1.2);
 			// With no cell underneath yet (outside the simulated area) the ground is unknown: leave the storm as it is
 			if (below != null && storm.dry && humidity >= DRY_AIR * 2.0) {
 				// A heat storm that reaches moist land becomes an ordinary storm (and its rain reaches the ground)
@@ -849,7 +871,6 @@ public final class LevelWeather {
 		StormcellConfig.Atmosphere atmosphere = config.atmosphere;
 		double minutes = dt / TICKS_PER_MINUTE;
 		double cloudy = config.thresholds.cloudy;
-		double dayCycle = this.dayCycle();
 		// Roll every active cell first, then pick among the successes, so no cell is favoured by iteration order
 		List<StormSystem> candidates = new ArrayList<>();
 		for (WeatherCell cell : this.cells.values()) {
@@ -860,13 +881,13 @@ public final class LevelWeather {
 			double pressureFactor = 1.0;
 			if (atmosphere.pressureEnabled) {
 				double field = (cell.pressure - 1013.0) / 16.0;
-				pressureFactor = Mth.clamp(1.0 - 0.6 * field * atmosphere.pressureInfluence, 0.15, 2.5);
+				pressureFactor = Maths.clamp(1.0 - 0.6 * field * atmosphere.pressureInfluence, 0.15, 2.5);
 			}
 			double biome = config.biomes.biomeWeatherInfluence ? cell.rainMultiplier : 1.0;
 			double chance = generation.formationChancePerMinute * minutes * generation.rainChanceMultiplier * humidityFactor * pressureFactor * biome
 					* cell.seasonPrecipitation;
 			// A convective storm can form even where plain rain is unlikely (a savanna's rare, violent storms)
-			double convection = this.convection(config, cell, dayCycle);
+			double convection = this.convection(config, cell, this.dailyCycle(config, cell));
 			double stormBias = convection * (config.biomes.biomeWeatherInfluence ? cell.stormMultiplier : 1.0) * cell.seasonStorm * generation.stormChanceMultiplier;
 			double stormChance = generation.formationChancePerMinute * minutes * stormBias * pressureFactor * config.stormTypes.thunderstorm.weight;
 			double roll = this.random.nextDouble();
@@ -894,7 +915,7 @@ public final class LevelWeather {
 			}
 			candidates.add(storm);
 		}
-		this.formDryWeather(config, minutes, dayCycle, candidates);
+		this.formDryWeather(config, minutes, candidates);
 		int room = Math.min(generation.maximumFormationsPerStep * players, limit - this.storms.size());
 		if (candidates.size() > room) {
 			Collections.shuffle(candidates, new java.util.Random(this.random.nextLong()));
@@ -909,18 +930,18 @@ public final class LevelWeather {
 	 * Weather of hot, dry land: heat-driven thunderstorms whose rain never reaches the ground, and dust storms over
 	 * sandy biomes, which need wind. Rolled separately from rain, which hardly ever forms over such land.
 	 */
-	private void formDryWeather(StormcellConfig config, double minutes, double dayCycle, List<StormSystem> candidates) {
+	private void formDryWeather(StormcellConfig config, double minutes, List<StormSystem> candidates) {
 		StormcellConfig.DryWeather dry = config.dryWeather;
 		double base = config.generation.formationChancePerMinute * minutes;
-		double windShare = config.wind.maximumWindSpeed <= 0.0 ? 0.0 : Mth.clamp(this.windSpeed / config.wind.maximumWindSpeed, 0.0, 1.0);
+		double windShare = config.wind.maximumWindSpeed <= 0.0 ? 0.0 : Maths.clamp(this.windSpeed / config.wind.maximumWindSpeed, 0.0, 1.0);
 		double cloudy = config.thresholds.cloudy;
 		for (WeatherCell cell : this.cells.values()) {
 			if (!cell.active || cell.groundDryness < 0.5) {
 				continue;
 			}
-			double afternoon = 0.3 + 0.7 * Math.max(0.0, dayCycle);
+			double afternoon = 0.3 + 0.7 * Math.max(0.0, this.dailyCycle(config, cell));
 			if (dry.dryThunderstorms && cell.stormIntensity < cloudy && cell.temperature >= dry.hotTemperature) {
-				double heat = Mth.clamp((cell.temperature - dry.hotTemperature) / 0.6, 0.0, 1.3);
+				double heat = Maths.clamp((cell.temperature - dry.hotTemperature) / 0.6, 0.0, 1.3);
 				if (this.random.nextDouble() < base * dry.dryThunderstormChanceMultiplier * heat * afternoon * cell.groundDryness * 2.0) {
 					StormSystem storm = this.createStorm(config, StormSystem.Kind.THUNDERSTORM, cell.cx * (double) this.cellSize + this.random.nextDouble() * this.cellSize,
 							cell.cz * (double) this.cellSize + this.random.nextDouble() * this.cellSize, Double.NaN, -1L, false);
@@ -940,6 +961,18 @@ public final class LevelWeather {
 		}
 	}
 
+	/** 0 (clear) to 1 (light rain or heavier) over a cell, from its last samples; 0 before it has any. */
+	private static double cloudCover(WeatherCell.@Nullable Samples samples) {
+		if (samples == null || samples.storm().length == 0) {
+			return 0.0;
+		}
+		double total = 0.0;
+		for (float value : samples.storm()) {
+			total += value;
+		}
+		return Maths.clamp(total / samples.storm().length / 0.5, 0.0, 1.0);
+	}
+
 	private float dustAtCell(WeatherCell cell) {
 		float max = 0.0F;
 		for (float value : cell.samples.dust()) {
@@ -952,9 +985,9 @@ public final class LevelWeather {
 	private double convection(StormcellConfig config, WeatherCell cell, double dayCycle) {
 		StormcellConfig.Atmosphere atmosphere = config.atmosphere;
 		double warmth = atmosphere.temperatureEnabled
-				? Mth.clamp((cell.temperature - atmosphere.convectionTemperature) / 0.5, 0.0, 1.5) * atmosphere.temperatureInfluence
+				? Maths.clamp((cell.temperature - atmosphere.convectionTemperature) / 0.5, 0.0, 1.5) * atmosphere.temperatureInfluence
 				: 0.6;
-		double moisture = atmosphere.humidityEnabled ? Mth.clamp((cell.humidity - 0.1) / 0.5, 0.0, 1.4) * atmosphere.humidityInfluence : 0.6;
+		double moisture = atmosphere.humidityEnabled ? Maths.clamp((cell.humidity - 0.1) / 0.5, 0.0, 1.4) * atmosphere.humidityInfluence : 0.6;
 		double value = warmth * moisture * (0.7 + 0.3 * dayCycle);
 		if (cell.temperature < config.elevation.snowTemperatureThreshold) {
 			value *= 0.1;
@@ -976,15 +1009,15 @@ public final class LevelWeather {
 		if (Double.isNaN(intensity)) {
 			peak = Mth.lerp(this.random.nextDouble(), type.minIntensity, type.maxIntensity);
 			if (kind == StormSystem.Kind.THUNDERSTORM) {
-				double electrified = Mth.clamp(0.75 * config.generation.thunderChanceMultiplier, 0.0, 1.0);
+				double electrified = Maths.clamp(0.75 * config.generation.thunderChanceMultiplier, 0.0, 1.0);
 				if (this.random.nextDouble() >= electrified) {
 					// Convective, but not quite enough for thunder: a cloudburst
 					peak = Math.min(peak, config.thresholds.thunderstorm - 0.04);
 				}
 			}
-			peak = Mth.clamp(peak, config.generation.minimumStormIntensity, config.generation.maximumStormIntensity);
+			peak = Maths.clamp(peak, config.generation.minimumStormIntensity, config.generation.maximumStormIntensity);
 		} else {
-			peak = Mth.clamp(intensity, 0.05, 1.0);
+			peak = Maths.clamp(intensity, 0.05, 1.0);
 		}
 		storm.potential = peak;
 		storm.matureTicks = matureTicks >= 0 ? matureTicks
@@ -1221,6 +1254,19 @@ public final class LevelWeather {
 		return new LocalWeather(cell.temperature, samples.humidity()[i], cell.pressure, direction, speed, storm, precipitation, dust);
 	}
 
+	/**
+	 * Where the temperature at a point comes from, for diagnostics: the local time of day there, and the parts of the
+	 * cell's temperature added by the time of day and by latitude (zero where the cell does not exist yet).
+	 */
+	public record TemperatureParts(long localTimeOfDay, float daily, float latitude) {
+	}
+
+	public TemperatureParts temperatureParts(double x, double z) {
+		long local = this.environment.localTimeOfDay(x);
+		WeatherCell cell = this.cells.get(WeatherCell.key(Math.floorDiv((int) Math.floor(x), this.cellSize), Math.floorDiv((int) Math.floor(z), this.cellSize)));
+		return cell == null ? new TemperatureParts(local, 0.0F, 0.0F) : new TemperatureParts(local, cell.dailyTemperature, cell.latitudeTemperature);
+	}
+
 	/** Whether the cell covering a point exists yet. Used by tests and diagnostics. */
 	public boolean hasCellAt(double x, double z) {
 		return this.cells.containsKey(WeatherCell.key(Math.floorDiv((int) Math.floor(x), this.cellSize), Math.floorDiv((int) Math.floor(z), this.cellSize)));
@@ -1268,7 +1314,7 @@ public final class LevelWeather {
 	private void restore(WeatherState state, StormcellConfig config) {
 		this.simTicks = state.simTicks;
 		this.windAngle = state.windAngle;
-		this.windSpeed = Mth.clamp(state.windSpeed, config.wind.minimumWindSpeed, config.wind.maximumWindSpeed);
+		this.windSpeed = Maths.clamp(state.windSpeed, config.wind.minimumWindSpeed, config.wind.maximumWindSpeed);
 		this.fieldOffsetX = state.fieldOffsetX;
 		this.fieldOffsetZ = state.fieldOffsetZ;
 		this.formationSuppressedUntil = state.formationSuppressedUntil;
@@ -1291,7 +1337,7 @@ public final class LevelWeather {
 	}
 
 	private static double smoothstep(double edge0, double edge1, double x) {
-		double t = Mth.clamp((x - edge0) / (edge1 - edge0), 0.0, 1.0);
+		double t = Maths.clamp((x - edge0) / (edge1 - edge0), 0.0, 1.0);
 		return t * t * (3.0 - 2.0 * t);
 	}
 

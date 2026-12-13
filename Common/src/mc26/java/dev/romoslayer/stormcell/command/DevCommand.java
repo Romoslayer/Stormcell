@@ -4,6 +4,7 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import dev.romoslayer.stormcell.mc.Versioned;
+import dev.romoslayer.stormcell.world.GroundTemperature;
 import dev.romoslayer.stormcell.world.RegionalWeather;
 import java.util.Locale;
 import java.util.stream.Collectors;
@@ -33,6 +34,8 @@ import net.minecraft.world.phys.Vec3;
  * <li>{@code use <player> <pos>} hands the server the packet a client sends when its player right-clicks the top of
  * that block, so the whole vanilla path runs (reach checks, the block's own use, sleeping and Stormcell's hooks).
  * <li>{@code mobs <targets>} shows what bees, foxes and pandas make of the weather where they are.
+ * <li>{@code temperature <pos>} shows the simulated temperature at a spot and where it comes from.
+ * <li>{@code ground <pos>} shows whether the game decides on rain or snow at a spot (latitude included).
  * </ul>
  */
 final class DevCommand {
@@ -47,7 +50,11 @@ final class DevCommand {
 						.then(Commands.argument("player", EntityArgument.player())
 								.then(Commands.argument("pos", BlockPosArgument.blockPos()).executes(DevCommand::use))))
 				.then(Commands.literal("mobs")
-						.then(Commands.argument("targets", EntityArgument.entities()).executes(DevCommand::mobs)));
+						.then(Commands.argument("targets", EntityArgument.entities()).executes(DevCommand::mobs)))
+				.then(Commands.literal("temperature")
+						.then(Commands.argument("pos", BlockPosArgument.blockPos()).executes(DevCommand::temperature)))
+				.then(Commands.literal("ground")
+						.then(Commands.argument("pos", BlockPosArgument.blockPos()).executes(DevCommand::ground)));
 	}
 
 	private static int use(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
@@ -59,6 +66,19 @@ final class DevCommand {
 		context.getSource().sendSuccess(() -> Component.literal(String.format(Locale.ROOT, "%s used %d %d %d: %s", player.getScoreboardName(),
 				pos.getX(), pos.getY(), pos.getZ(), sleeping ? "sleeping" : "awake")), false);
 		return sleeping ? 1 : 0;
+	}
+
+	private static int temperature(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
+		BlockPos pos = BlockPosArgument.getBlockPos(context, "pos");
+		String line = StormcellCommand.temperatureDetails(StormcellCommand.weather(context.getSource()), pos.getX() + 0.5, pos.getZ() + 0.5);
+		context.getSource().sendSuccess(() -> Component.literal(line), false);
+		return 1;
+	}
+
+	private static int ground(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
+		String line = GroundTemperature.describe(context.getSource().getLevel(), BlockPosArgument.getBlockPos(context, "pos"));
+		context.getSource().sendSuccess(() -> Component.literal(line), false);
+		return 1;
 	}
 
 	private static int mobs(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {

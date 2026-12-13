@@ -3,6 +3,7 @@ package dev.romoslayer.stormcell.sync;
 import dev.romoslayer.stormcell.Stormcell;
 import dev.romoslayer.stormcell.config.StormcellConfig;
 import dev.romoslayer.stormcell.mc.Versioned;
+import dev.romoslayer.stormcell.util.Maths;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -16,7 +17,6 @@ import net.minecraft.network.protocol.game.ClientboundRespawnPacket;
 import net.minecraft.network.protocol.game.ClientboundStopSoundPacket;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
 import org.jspecify.annotations.Nullable;
 
@@ -100,10 +100,10 @@ public final class ClientWeatherView {
 		/** Applies one game event packet exactly as the vanilla client does. Returns false if it is not about weather. */
 		synchronized boolean apply(ClientboundGameEventPacket.Type event, float value) {
 			if (event == ClientboundGameEventPacket.RAIN_LEVEL_CHANGE) {
-				this.rain = Mth.clamp(value, 0.0F, 1.0F);
+				this.rain = Maths.clamp(value, 0.0F, 1.0F);
 				this.changed("RAIN_LEVEL_CHANGE");
 			} else if (event == ClientboundGameEventPacket.THUNDER_LEVEL_CHANGE) {
-				this.thunder = Mth.clamp(value, 0.0F, 1.0F);
+				this.thunder = Maths.clamp(value, 0.0F, 1.0F);
 				this.changed("THUNDER_LEVEL_CHANGE");
 			} else if (event == ClientboundGameEventPacket.START_RAINING) {
 				this.rain = 0.0F;

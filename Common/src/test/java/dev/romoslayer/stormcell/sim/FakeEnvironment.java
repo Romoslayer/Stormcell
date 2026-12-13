@@ -12,6 +12,8 @@ final class FakeEnvironment implements WeatherEnvironment {
 	BiFunction<Integer, Integer, BiomeClimate> climate;
 	ClimateModifiers modifiers = ClimateModifiers.NONE;
 	long dayTime = 6000;
+	/** Stands in for Daybreak: how many ticks later the local time is per block east. */
+	double ticksPerBlockEast;
 	int viewDistance = 10;
 	int climateLookups;
 	int terrainLookups;
@@ -78,6 +80,11 @@ final class FakeEnvironment implements WeatherEnvironment {
 	@Override
 	public long dayTime() {
 		return this.dayTime;
+	}
+
+	@Override
+	public long localTimeOfDay(double x) {
+		return Math.floorMod(this.dayTime + Math.round(x * this.ticksPerBlockEast), 24000L);
 	}
 
 	@Override

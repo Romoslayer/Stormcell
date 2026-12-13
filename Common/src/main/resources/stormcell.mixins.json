@@ -7,6 +7,7 @@
 		"BeeMixin",
 		"BeePollinateGoalMixin",
 		"BeehiveBlockEntityMixin",
+		"BiomeMixin",
 		"FireBlockMixin",
 		"FoxMixin",
 		"FoxSeekShelterGoalMixin",

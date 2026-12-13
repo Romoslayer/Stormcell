@@ -4,9 +4,9 @@ import dev.romoslayer.stormcell.config.StormcellConfig;
 import dev.romoslayer.stormcell.mc.Versioned;
 import dev.romoslayer.stormcell.mixin.ServerLevelInvoker;
 import dev.romoslayer.stormcell.sim.LevelWeather;
+import dev.romoslayer.stormcell.util.Maths;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.util.Mth;
 import net.minecraft.world.DifficultyInstance;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.LevelChunk;
@@ -37,7 +37,7 @@ public final class Lightning {
 		if (storm < threshold) {
 			return;
 		}
-		double strength = threshold >= 1.0 ? 1.0 : Mth.clamp((storm - threshold) / (1.0 - threshold), 0.0, 1.0);
+		double strength = threshold >= 1.0 ? 1.0 : Maths.clamp((storm - threshold) / (1.0 - threshold), 0.0, 1.0);
 		double rate = config.lightningRateAtMinimum + (config.lightningRateAtMaximum - config.lightningRateAtMinimum) * strength;
 		if (level.getRandom().nextDouble() >= VANILLA_CHANCE * rate * config.lightningFrequencyMultiplier) {
 			return;

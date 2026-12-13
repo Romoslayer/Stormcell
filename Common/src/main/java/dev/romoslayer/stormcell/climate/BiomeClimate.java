@@ -4,6 +4,7 @@ import com.google.gson.JsonObject;
 import dev.romoslayer.stormcell.Stormcell;
 import dev.romoslayer.stormcell.config.StormcellConfig;
 import dev.romoslayer.stormcell.mc.Versioned;
+import dev.romoslayer.stormcell.util.Maths;
 import java.util.IdentityHashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -12,7 +13,6 @@ import net.minecraft.core.RegistryAccess;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.tags.BiomeTags;
 import net.minecraft.tags.TagKey;
-import net.minecraft.util.Mth;
 import net.minecraft.world.level.biome.Biome;
 
 /**
@@ -87,7 +87,7 @@ public record BiomeClimate(Holder<Biome> holder, float baseTemperature, float hu
 			offset = (float) override.temperatureOffset;
 		}
 		boolean dusty = matchesAny(holder, config.dryWeather.dustStormBiomes);
-		return new BiomeClimate(holder, normal[0] + offset, Mth.clamp(humidity, 0.0F, 1.0F), biome.hasPrecipitation(), water, rain, storm, dusty);
+		return new BiomeClimate(holder, normal[0] + offset, Maths.clamp(humidity, 0.0F, 1.0F), biome.hasPrecipitation(), water, rain, storm, dusty);
 	}
 
 	/** Whether a biome matches any of a list of biome ids and #tags. */

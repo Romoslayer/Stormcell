@@ -31,6 +31,14 @@ public interface WeatherEnvironment {
 	/** Time of day in ticks, 0 = sunrise, 6000 = noon. */
 	long dayTime();
 
+	/**
+	 * The local time of day (0 to 23999, 0 = sunrise) at a block X: the sun's time where a mod such as Daybreak gives
+	 * places their own time, the world's time of day otherwise.
+	 */
+	default long localTimeOfDay(double x) {
+		return Math.floorMod(this.dayTime(), 24000L);
+	}
+
 	/** The server's view distance in chunks. */
 	int viewDistanceChunks();
 

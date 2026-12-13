@@ -25,6 +25,9 @@ public final class WeatherCell {
 
 	// Atmospheric state, refreshed every time the cell is updated
 	public float temperature;
+	/** The parts of the temperature that come from the time of day and from latitude, from the last refresh. */
+	public float dailyTemperature;
+	public float latitudeTemperature;
 	public float humidity;
 	public float pressure = 1013.0F;
 	public float windX;

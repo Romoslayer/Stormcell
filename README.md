@@ -43,6 +43,15 @@ weather.
   and stop at the sand.
 - **Elevation.** High ground is colder in the simulation (mountain storms bring snow, fewer thunderstorms). Rain vs.
   snow follows vanilla's height cooling, which is also what clients draw.
+- **Day and night.** The air is coldest just before sunrise and warmest in mid-afternoon, so afternoons bring more
+  thunderstorms. Clouds and rain flatten the swing, deserts swing more, oceans much less. With Daybreak installed the
+  daily cycle follows its local time, so the afternoon warmth moves from east to west with the sun. Only the weather
+  simulation follows the daily swing: snow on the ground never melts and refreezes every day.
+- **Latitude.** The world has an equator (Z = 0 by default) and two poles (20,000 blocks north and south): the
+  further from the equator, the colder, so storms turn to snow and snow settles and water freezes in the far north
+  and south. Biomes keep their character: deserts stay hot and snowy biomes stay snowy. Past the poles it either stays
+  polar or the climate bands repeat (`latitude.beyondThePoles`). With Seasonfall the seasons are mild near the
+  equator, stronger toward the poles, and opposite in the southern half of the world.
 - **The world reacts locally.** Mobs get wet, fires go out, farmland gets watered, cauldrons fill, snow piles up,
   lightning strikes, bees head home, foxes and pandas react to thunder, monsters spawn in storm gloom and beds work
   under a thunderstorm, all based on the weather where they are.
@@ -70,9 +79,10 @@ weather.
 | `[stormBehavior]` | movement speed, growth and decay rates, merging and splitting |
 | `[stormTypes.*]` | size, strength, duration, speed and shape of showers, rain systems and thunderstorms |
 | `[wind]` | speed range, how fast it changes, local variation |
-| `[atmosphere]` | temperature / humidity / pressure switches and influence |
+| `[atmosphere]` | temperature / humidity / pressure switches and influence, the daily temperature cycle |
 | `[biomes]`, `[biomeOverrides."<id or #tag>"]` | biome climate influence and per-biome adjustments |
 | `[elevation]` | height cooling |
+| `[latitude]` | equator, pole distance, beyond the poles, temperature at the equator and poles, ground snow, seasons by latitude |
 | `[lightning]` | lightning frequency and threshold |
 | `[dryWeather]` | dry thunderstorms, dry lightning fires, dust storms (biomes, frequency, wind sound, sky darkness) |
 | `[thresholds]`, `[client]` | the intensity scale and what clients are shown at each step |
@@ -100,7 +110,13 @@ There is deliberately no forecast.
 
 Stormcell works on its own. With Seasonfall installed, the seasons shape the climate
 (temperature, humidity, how much it rains, how often storms form) and Stormcell still makes all the weather. Neither
-mod depends on the other.
+mod depends on the other. Latitude shapes the seasons in the weather simulation (milder near the equator, stronger
+toward the poles, opposite in the south); this needs a Seasonfall version that can report the climate of any time of
+year, and with older versions the whole world shares one season. Seasonfall's own snow, ice and leaf colours always
+follow one calendar for the whole world.
+
+With Daybreak installed, the daily temperature cycle follows Daybreak's local solar time instead of the world's time
+of day.
 
 Other mods can do the same through `dev.romoslayer.stormcell.api.StormcellApi`: register a
 `ClimateModifierProvider`, or read the local weather with `getLocalWeather` / `getPrecipitationIntensity` /
@@ -116,7 +132,9 @@ Stormcell only uses what an unmodified client already understands, so:
 - "Cloudy" with no rain cannot be shown without some drizzle, so the client stays clear until the drizzle threshold,
   which is exactly where the server starts treating a spot as rainy.
 - Clients decide rain vs. snow and where precipitation is drawn at all from the biome (deserts and savannas never
-  show rain). Stormcell follows the same rules on the server so what happens matches what is seen.
+  show rain). Stormcell follows the same rules on the server so what happens matches what is seen, except for
+  latitude: far from the equator snow settles and water freezes where clients still draw rain falling
+  (`latitude.affectsGroundSnow` turns this off).
 
 On the server:
 

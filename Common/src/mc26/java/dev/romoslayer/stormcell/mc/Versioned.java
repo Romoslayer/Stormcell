@@ -1,11 +1,13 @@
 package dev.romoslayer.stormcell.mc;
 
 import com.google.gson.JsonObject;
+import com.mojang.brigadier.arguments.ArgumentType;
 import com.mojang.serialization.JsonOps;
 import java.util.function.Predicate;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.protocol.game.ClientboundLoginPacket;
@@ -129,9 +131,14 @@ public final class Versioned {
 		return Biome.NETWORK_CODEC.encodeStart(registries.createSerializationContext(JsonOps.INSTANCE), biome).getOrThrow().getAsJsonObject();
 	}
 
+	/** A decimal command argument between min and max. */
+	public static ArgumentType<Double> doubleArg(double min, double max) {
+		return Release.doubleArg(min, max);
+	}
+
 	/** Who may use /stormcell: operators at the game-master level. */
 	public static Predicate<CommandSourceStack> operators() {
-		return Commands.hasPermission(Commands.LEVEL_GAMEMASTERS);
+		return Release.operators();
 	}
 
 	/** The stop-sound packet that cuts a dust storm's wind (the elytra sound, weather category) off. */
@@ -168,5 +175,18 @@ public final class Versioned {
 			bolt.setVisualOnly(visualOnly);
 			level.addFreshEntity(bolt);
 		}
+	}
+
+	/**
+	 * The biome the world generator puts at a block (never loads chunks). Above the terrain it is always the surface
+	 * biome, never a cave biome.
+	 */
+	public static Holder<Biome> uncachedBiome(ServerLevel level, int x, int y, int z) {
+		return Release.uncachedBiome(level, x, y, z);
+	}
+
+	/** Terrain height at a block column from the world generator (the first free block above the ground). */
+	public static int surfaceHeight(ServerLevel level, int x, int z) {
+		return Release.surfaceHeight(level, x, z);
 	}
 }

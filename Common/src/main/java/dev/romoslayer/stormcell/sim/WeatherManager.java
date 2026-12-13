@@ -2,12 +2,14 @@ package dev.romoslayer.stormcell.sim;
 
 import dev.romoslayer.stormcell.Stormcell;
 import dev.romoslayer.stormcell.climate.BiomeClimate;
+import dev.romoslayer.stormcell.compat.DaybreakBridge;
 import dev.romoslayer.stormcell.compat.SeasonfallBridge;
 import dev.romoslayer.stormcell.config.StormcellConfig;
 import dev.romoslayer.stormcell.mc.Versioned;
 import dev.romoslayer.stormcell.persist.WeatherState;
 import dev.romoslayer.stormcell.sync.ClientWeatherView;
 import dev.romoslayer.stormcell.sync.PlayerWeatherSync;
+import dev.romoslayer.stormcell.world.GroundTemperature;
 import dev.romoslayer.stormcell.world.StormcellLevel;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -45,8 +47,10 @@ public final class WeatherManager {
 	}
 
 	public void start() {
+		GroundTemperature.setServerThread(this.server.getRunningThread());
 		BiomeClimate.clearCache();
 		SeasonfallBridge.reset();
+		DaybreakBridge.reset();
 		this.refreshManagedLevels();
 	}
 
@@ -58,7 +62,9 @@ public final class WeatherManager {
 		this.levels.clear();
 		BiomeClimate.clearCache();
 		ClientWeatherView.clear();
+		GroundTemperature.setServerThread(null);
 		SeasonfallBridge.reset();
+		DaybreakBridge.reset();
 	}
 
 	public void tick() {
@@ -79,6 +85,7 @@ public final class WeatherManager {
 	public void configReloaded() {
 		BiomeClimate.clearCache();
 		SeasonfallBridge.reset();
+		DaybreakBridge.reset();
 		this.warnedDimensions.clear();
 		this.refreshManagedLevels();
 		for (Managed managed : this.levels.values()) {
