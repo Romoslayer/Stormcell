@@ -39,6 +39,8 @@ class ClimateHooksTest {
 			}
 		});
 		SeasonfallBridge.reset();
+		StormcellConfig.get().latitude.enabled = true;
+		StormcellConfig.get().latitude.equatorZ = 0.0;
 		SeasonfallApi.seasons = true;
 		SeasonfallApi.answer = new dev.romoslayer.seasonfall.api.ClimateModifiers(0.3F, 1.2F, 0.8F, 1.5F);
 		SeasonfallApi.calls = 0;

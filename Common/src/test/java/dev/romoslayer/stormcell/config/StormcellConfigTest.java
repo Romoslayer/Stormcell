@@ -153,7 +153,8 @@ class StormcellConfigTest {
 		assertTrue(parsed.problems().isEmpty(), parsed.problems().toString());
 		assertEquals(0.2, parsed.config().atmosphere.dayNightTemperatureSwing, "the existing swing key keeps its meaning");
 		assertEquals(new StormcellConfig.Atmosphere().coldestTimeOfDay, parsed.config().atmosphere.coldestTimeOfDay);
-		assertTrue(parsed.config().latitude.enabled);
+		assertFalse(parsed.config().latitude.enabled, "latitude stays off until it is switched on");
+		assertEquals(10000.0, parsed.config().latitude.equatorZ, "the equator lies 10,000 blocks south of spawn");
 		assertEquals(StormcellConfig.Latitude.POLAR, parsed.config().latitude.beyondThePoles);
 	}
 

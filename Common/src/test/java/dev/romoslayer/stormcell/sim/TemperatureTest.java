@@ -24,6 +24,9 @@ class TemperatureTest {
 	void defaults() {
 		StormcellConfig.load(this.configDir);
 		StormcellConfig.get().generation.formationChancePerMinute = 0.0;
+		// the latitude tests below are written around an equator at Z = 0 with latitude on
+		StormcellConfig.get().latitude.enabled = true;
+		StormcellConfig.get().latitude.equatorZ = 0.0;
 	}
 
 	private static LevelWeather weather(FakeEnvironment environment) {
@@ -199,6 +202,7 @@ class TemperatureTest {
 	@Test
 	void repeatingBandsAreBoundedAndContinuous() {
 		StormcellConfig.Latitude config = new StormcellConfig.Latitude();
+		config.equatorZ = 0.0;
 		config.beyondThePoles = StormcellConfig.Latitude.REPEAT;
 		double pole = config.poleDistanceBlocks;
 		assertEquals(0.0, LatitudeModel.latitude(0, config), 1.0E-9);

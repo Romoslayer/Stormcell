@@ -328,11 +328,16 @@ public final class StormcellConfig {
 		public static final String POLAR = "polar";
 		public static final String REPEAT = "repeat";
 
-		@Comment("Latitude shapes the climate: colder toward the poles. North is negative Z, south is positive Z.")
-		public boolean enabled = true;
-		@Comment("Z coordinate of the equator.")
+		@Comment("""
+				Latitude shapes the climate: colder toward the poles. North is negative Z, south is positive Z. Off by
+				default; everything below only applies when this is true.""")
+		public boolean enabled = false;
+		@Comment("""
+				Z coordinate of the equator. The default puts it 10,000 blocks south of spawn, so spawn lies in the middle
+				latitudes (45 degrees north with the default pole distance), where the seasons are as Seasonfall makes
+				them. Note that this makes spawn cooler than in vanilla unless the temperature offsets below are changed.""")
 		@Range(min = -30000000, max = 30000000)
-		public double equatorZ = 0.0;
+		public double equatorZ = 10000.0;
 		@Comment("Blocks from the equator to each pole.")
 		@Range(min = 1000, max = 30000000)
 		public double poleDistanceBlocks = 20000.0;

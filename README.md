@@ -47,11 +47,13 @@ weather.
   thunderstorms. Clouds and rain flatten the swing, deserts swing more, oceans much less. With Daybreak installed the
   daily cycle follows its local time, so the afternoon warmth moves from east to west with the sun. Only the weather
   simulation follows the daily swing: snow on the ground never melts and refreezes every day.
-- **Latitude.** The world has an equator (Z = 0 by default) and two poles (20,000 blocks north and south): the
-  further from the equator, the colder, so storms turn to snow and snow settles and water freezes in the far north
+- **Latitude** (off by default; `latitude.enabled`). The world gets an equator (10,000 blocks south of spawn by
+  default, so spawn lies in the middle latitudes) and two poles (20,000 blocks north and south of it): the further
+  from the equator, the colder, so storms turn to snow and snow settles and water freezes in the far north
   and south. Biomes keep their character: deserts stay hot and snowy biomes stay snowy. Past the poles it either stays
   polar or the climate bands repeat (`latitude.beyondThePoles`). With Seasonfall the seasons are mild near the
-  equator, stronger toward the poles, and opposite in the southern half of the world.
+  equator, stronger toward the poles, and opposite in the southern half of the world. Every part can be tuned or
+  switched off on its own in `[latitude]`.
 - **The world reacts locally.** Mobs get wet, fires go out, farmland gets watered, cauldrons fill, snow piles up,
   lightning strikes, bees head home, foxes and pandas react to thunder, monsters spawn in storm gloom and beds work
   under a thunderstorm, all based on the weather where they are.
@@ -110,7 +112,7 @@ There is deliberately no forecast.
 
 Stormcell works on its own. With Seasonfall installed, the seasons shape the climate
 (temperature, humidity, how much it rains, how often storms form) and Stormcell still makes all the weather. Neither
-mod depends on the other. Latitude shapes the seasons in the weather simulation (milder near the equator, stronger
+mod depends on the other. When switched on, latitude shapes the seasons in the weather simulation (milder near the equator, stronger
 toward the poles, opposite in the south); this needs a Seasonfall version that can report the climate of any time of
 year, and with older versions the whole world shares one season. Seasonfall's own snow, ice and leaf colours always
 follow one calendar for the whole world.
@@ -133,7 +135,7 @@ Stormcell only uses what an unmodified client already understands, so:
   which is exactly where the server starts treating a spot as rainy.
 - Clients decide rain vs. snow and where precipitation is drawn at all from the biome (deserts and savannas never
   show rain). Stormcell follows the same rules on the server so what happens matches what is seen, except for
-  latitude: far from the equator snow settles and water freezes where clients still draw rain falling
+  latitude when it is switched on: far from the equator snow settles and water freezes where clients still draw rain falling
   (`latitude.affectsGroundSnow` turns this off).
 
 On the server:

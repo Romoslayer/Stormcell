@@ -102,8 +102,9 @@ public final class StormcellCommand {
 		// 0 ticks is 6:00 in the morning
 		long minutes = Math.floorMod(clock * 60L / 1000L + 6L * 60L, 24L * 60L);
 		String place = config.latitude.enabled ? String.format(Locale.ROOT, ", latitude %s", latitudeText(LatitudeModel.latitude(pos.z, config.latitude))) : "";
-		source.sendSuccess(() -> Component.literal(String.format(Locale.ROOT, "Local time %02d:%02d%s (time of day %+.2f, latitude %+.2f)", minutes / 60,
-				minutes % 60, place, parts.daily(), parts.latitude())).withStyle(ChatFormatting.GRAY), false);
+		String latitudePart = config.latitude.enabled ? String.format(Locale.ROOT, ", latitude %+.2f", parts.latitude()) : "";
+		source.sendSuccess(() -> Component.literal(String.format(Locale.ROOT, "Local time %02d:%02d%s (time of day %+.2f%s)", minutes / 60,
+				minutes % 60, place, parts.daily(), latitudePart)).withStyle(ChatFormatting.GRAY), false);
 		source.sendSuccess(() -> Component.literal(String.format(Locale.ROOT, "Wind %.1f blocks/s towards %s (prevailing %.1f towards %s)",
 				local.windSpeed(), compass(local.windDirectionDegrees()), weather.windSpeed(), compass(weather.windAngleDegrees())))
 				.withStyle(ChatFormatting.GRAY), false);
