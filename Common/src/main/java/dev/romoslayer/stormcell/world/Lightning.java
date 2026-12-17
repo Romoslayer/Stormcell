@@ -19,7 +19,7 @@ import net.minecraft.world.level.chunk.LevelChunk;
  */
 public final class Lightning {
 	/** Vanilla strikes a thundering chunk with a 1 in 100,000 chance per tick. */
-	private static final double VANILLA_CHANCE = 1.0 / 100000.0;
+	static final double VANILLA_CHANCE = 1.0 / 100000.0;
 
 	private Lightning() {
 	}
@@ -62,5 +62,6 @@ public final class Lightning {
 		}
 		// Dry lightning only flashes and thunders unless fires are allowed (they would burn savannas down)
 		Versioned.strikeLightning(level, pos, isTrap || dry && !StormcellConfig.get().dryWeather.dryLightningStartsFires);
+		DistantThunder.struck(level, pos);
 	}
 }

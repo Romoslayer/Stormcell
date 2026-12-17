@@ -40,14 +40,29 @@ class PlayerWeatherSyncTest {
 	}
 
 	@Test
-	void clientsShowRainExactlyWhereTheServerSaysItRains() {
+	void clientsShowRainWhereTheServerSaysItRainsAndTrailOffBelow() {
 		StormcellConfig config = new StormcellConfig();
 		double drizzle = config.thresholds.drizzle;
+		double width = config.client.edgeFadeWidth;
+		float previous = 0.0F;
 		for (int i = 0; i <= 1000; i++) {
 			float precipitation = i / 1000.0F;
-			boolean serverRain = precipitation >= drizzle;
-			boolean clientRain = PlayerWeatherSync.clientRain(config, precipitation) > 0.0F;
-			assertEquals(serverRain, clientRain, "at " + precipitation);
+			float rain = PlayerWeatherSync.clientRain(config, precipitation);
+			if (precipitation >= drizzle) {
+				assertTrue(rain >= config.client.rainLevelAtDrizzle - 1.0E-6, "rain where the server says it rains, at " + precipitation);
+			} else if (precipitation <= drizzle - width) {
+				assertEquals(0.0F, rain, "dry well below the drizzle threshold, at " + precipitation);
+			} else {
+				assertTrue(rain < config.client.rainLevelAtDrizzle, "only a trailing drizzle below the threshold, at " + precipitation);
+			}
+			assertTrue(rain - previous < 0.02F, "no jump at " + precipitation + ": " + previous + " -> " + rain);
+			previous = rain;
+		}
+		// without the fade the client shows rain exactly where the server says it rains, as before
+		config.client.edgeFadeWidth = 0.0;
+		for (int i = 0; i <= 1000; i++) {
+			float precipitation = i / 1000.0F;
+			assertEquals(precipitation >= drizzle, PlayerWeatherSync.clientRain(config, precipitation) > 0.0F, "at " + precipitation);
 		}
 	}
 

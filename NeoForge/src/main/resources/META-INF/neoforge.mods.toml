@@ -8,7 +8,7 @@ version = "${version}"
 displayName = "${mod_name}"
 authors = "${mod_author}"
 ${neoforge_icon_key} = "assets/${mod_id}/icon.png"
-# Server-side only: players without the mod can join
+# Server-side, optional on the client: players with or without the mod can join, and a client with it can join servers without it
 displayTest = "IGNORE_SERVER_VERSION"
 description = '''
 ${mod_description}
@@ -19,6 +19,9 @@ config = "${mod_id}.mixins.json"
 
 [[mixins]]
 config = "${mod_id}.bed.mixins.json"
+
+[[mixins]]
+config = "${mod_id}.client.mixins.json"
 
 [[dependencies.${mod_id}]]
 modId = "neoforge"

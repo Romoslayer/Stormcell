@@ -1,15 +1,20 @@
 # Stormcell
 
-Regional, moving weather for Minecraft servers (Fabric, NeoForge and Forge; Minecraft 1.20.1, 1.21.1, 26.2 and 26.3).
+Regional, moving weather for Minecraft servers (Fabric, NeoForge and Forge; Minecraft 1.20.1, 1.21.1, 26.2, 26.3 and 26.4).
 
 Vanilla weather is one switch for the whole world: everyone gets rain at the same moment. Stormcell replaces that with
 storm systems that form, drift with the wind, build up, peak and fade away. It can pour on one player while another,
 a few thousand blocks away, never sees a cloud. You can watch a storm come in: the sky goes grey, light rain starts,
 it builds to a downpour or a thunderstorm, then eases off and clears as the storm moves on.
 
-**Server-side only.** Players join with a completely unmodified client: no mod, no loader, no resource pack. Each
+**Server-side first.** Players join with a completely unmodified client: no mod, no loader, no resource pack. Each
 player is sent the weather of the spot they are standing in, through the same packets vanilla uses for its global
 weather.
+
+**Optional on the client.** Players who also install Stormcell see rain drawn where it is actually falling, out to
+48 blocks (vanilla draws 3 to 10): the edge of a passing shower can be seen ahead, and rain falling nearby is heard
+before it arrives. The server sends them a small rain map of their surroundings (about half a kilobyte a second);
+vanilla clients never get one, and a Stormcell client on a server without Stormcell simply draws vanilla rain.
 
 ## What it does
 
@@ -25,12 +30,17 @@ weather.
   deserts stay all but dry. A player's weather does not depend on how many others are online or where they are.
 - **Gradual intensity.** 0 = clear, 0.2 cloudy, 0.3 drizzle, 0.5 light rain, 0.7 heavy rain, 0.85 thunderstorm,
   1.0 severe. Clients are eased between rain strengths rather than switched, and jump straight to the new weather
-  after a teleport.
+  after a teleport. At the edge of a storm the rain thins out to nothing instead of stopping
+  (`client.edgeFadeWidth`).
 - **Wind** steers storms and slowly changes direction and speed. It is part of the weather simulation only: it never
   pushes players, mobs, boats or projectiles.
 - **Localized thunder and lightning.** Lightning only strikes under thunderstorms, more often the stronger the storm.
   Lightning rods and skeleton horse traps work as in vanilla (a rod draws strikes from up to 128 blocks away, so a
   rod near the edge of a thunderstorm can be struck).
+- **Distant thunder.** A storm is heard before it arrives: players too far away to see a strike hear a rumble from
+  its direction, quieter and deeper the further off and delayed by the distance, up to 1,500 blocks away
+  (`client.distantThunder`). Thunderstorms far from every player, where lightning never strikes because no chunks
+  are loaded, still rumble. Works with vanilla clients.
 - **Biome-aware.** Biome temperature and rainfall decide how often and how hard it rains. Modded biomes work from
   their own climate values; per-biome (or per-tag) overrides are in the config.
 - **Dry weather.** Clients never draw rain in deserts, savannas or badlands, so those biomes get weather that suits
@@ -87,7 +97,8 @@ weather.
 | `[latitude]` | equator, pole distance, beyond the poles, temperature at the equator and poles, ground snow, seasons by latitude |
 | `[lightning]` | lightning frequency and threshold |
 | `[dryWeather]` | dry thunderstorms, dry lightning fires, dust storms (biomes, frequency, wind sound, sky darkness) |
-| `[thresholds]`, `[client]` | the intensity scale and what clients are shown at each step |
+| `[thresholds]`, `[client]` | the intensity scale, what clients are shown at each step, the storm-edge fade, rain maps, distant thunder |
+| `[rendering]` | for games with Stormcell installed: draw rain where it falls, how far out |
 | `[gameplay]` | local mob behaviour, snow/cauldron scaling, `/weather` integration |
 | `[performance]` | active radius, update rate of distant cells, cell creation budget, storm limits |
 | `[seasons]` | the link with season mods |
@@ -129,8 +140,9 @@ Other mods can do the same through `dev.romoslayer.stormcell.api.StormcellApi`: 
 Stormcell only uses what an unmodified client already understands, so:
 
 - A client has one rain strength and one thunder strength for its whole view. A storm visible on the horizon while
-  it is dry overhead cannot be drawn; players see the weather where they are standing. Thunder from nearby lightning
-  is heard as usual.
+  it is dry overhead cannot be drawn; players see the weather where they are standing (with Stormcell on the client,
+  rain is drawn where it falls out to 48 blocks, but not further). Thunder from nearby lightning is heard as usual,
+  distant thunder as a rumble.
 - "Cloudy" with no rain cannot be shown without some drizzle, so the client stays clear until the drizzle threshold,
   which is exactly where the server starts treating a spot as rainy.
 - Clients decide rain vs. snow and where precipitation is drawn at all from the biome (deserts and savannas never
@@ -152,9 +164,10 @@ On the server:
 ./gradlew build
 ```
 
-Builds for 26.3; add `-Pmc=26.2`, `-Pmc=1.21.1` or `-Pmc=1.20.1` for the others. Jars land in
+Builds for 26.3; add `-Pmc=26.4`, `-Pmc=26.2`, `-Pmc=1.21.1` or `-Pmc=1.20.1` for the others. Jars land in
 `<Loader>/build/<generation>/libs` (`mc26`, `mc21` or `mc20`, e.g. `Fabric/build/mc26/libs`). Code shared by every
-version is in `src/main`; what differs between Minecraft generations is in `src/mc26`, `src/mc21` and `src/mc20`. The
+version is in `src/main`; what differs between Minecraft generations is in `src/mc26`, `src/mc21` and `src/mc20`, and
+what differs between single releases in `src/version/<mc>`. The
 build runs the unit tests (`Common/src/test`). Two longer runs are separate:
 
 ```bash

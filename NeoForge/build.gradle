@@ -18,7 +18,7 @@ if (generation == 'mc20') {
     sourceSets.main.resources.srcDirs = [new File(forgeModule, 'main/resources'), new File(forgeModule, 'mc20/resources')]
 
     // The shared mixins only: the bed checks are Forge events here (see StormcellForge)
-    def mixinConfigs = "${mod_id}.mixins.json"
+    def mixinConfigs = "${mod_id}.mixins.json,${mod_id}.client.mixins.json"
     def refmap = "${mod_id}.refmap.json"
 
     legacyForge {
@@ -33,6 +33,19 @@ if (generation == 'mc20') {
                 if (project.hasProperty('quickPlay')) {
                     programArgument '--quickPlaySingleplayer'
                     programArgument(project.property('quickPlay') as String)
+                }
+                // -PquickPlayServer=<host:port> joins that server, -PclientName=<name> names the player,
+                // -PdevRainTiming logs what drawing rain costs (RainTiming)
+                if (project.hasProperty('quickPlayServer')) {
+                    programArgument '--quickPlayMultiplayer'
+                    programArgument(project.property('quickPlayServer') as String)
+                }
+                if (project.hasProperty('clientName')) {
+                    programArgument '--username'
+                    programArgument(project.property('clientName') as String)
+                }
+                if (project.hasProperty('devRainTiming')) {
+                    systemProperty 'stormcell.devRainTiming', 'true'
                 }
             }
             server {
@@ -51,7 +64,7 @@ if (generation == 'mc20') {
     // 1.20.x runs on SRG names, so the mixins need a refmap
     mixin {
         add sourceSets.main, refmap
-        config mixinConfigs
+        mixinConfigs.tokenize(',').each { config it }
     }
 
     dependencies {
@@ -72,7 +85,7 @@ if (generation == 'mc20') {
                                  mod_description: mod_description, license: license])
         }
         // Point the mixin config at the refmap the annotation processor writes
-        filesMatching(mixinConfigs) {
+        filesMatching(mixinConfigs.tokenize(',')) {
             filter { it.replace('"package":', "\"refmap\": \"${refmap}\",\n\t\"package\":") }
         }
     }
@@ -95,6 +108,19 @@ if (generation == 'mc20') {
                 if (project.hasProperty('quickPlay')) {
                     programArgument '--quickPlaySingleplayer'
                     programArgument(project.property('quickPlay') as String)
+                }
+                // -PquickPlayServer=<host:port> joins that server, -PclientName=<name> names the player,
+                // -PdevRainTiming logs what drawing rain costs (RainTiming)
+                if (project.hasProperty('quickPlayServer')) {
+                    programArgument '--quickPlayMultiplayer'
+                    programArgument(project.property('quickPlayServer') as String)
+                }
+                if (project.hasProperty('clientName')) {
+                    programArgument '--username'
+                    programArgument(project.property('clientName') as String)
+                }
+                if (project.hasProperty('devRainTiming')) {
+                    systemProperty 'stormcell.devRainTiming', 'true'
                 }
             }
             server {

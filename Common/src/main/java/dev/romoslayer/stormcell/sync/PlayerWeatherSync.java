@@ -236,14 +236,20 @@ public final class PlayerWeatherSync {
 	}
 
 	/**
-	 * The rain strength a client shows for a precipitation intensity: none below the drizzle threshold (where the
-	 * server also stops treating the spot as rainy), then blended between the configured steps.
+	 * The rain strength a client shows for a precipitation intensity: blended between the configured steps from the
+	 * drizzle threshold (where the server starts treating a spot as rainy) up, and below it thinning out smoothly to
+	 * nothing over {@code edgeFadeWidth}, so a storm's edge trails off rather than switching off.
 	 */
 	public static float clientRain(StormcellConfig config, float precipitation) {
 		StormcellConfig.Thresholds t = config.thresholds;
 		StormcellConfig.Client c = config.client;
 		if (precipitation < t.drizzle) {
-			return 0.0F;
+			double width = c.edgeFadeWidth;
+			if (width <= 0.0 || precipitation <= t.drizzle - width) {
+				return 0.0F;
+			}
+			double x = (precipitation - (t.drizzle - width)) / width;
+			return (float) Maths.clamp(c.rainLevelAtDrizzle * x * x * (3.0 - 2.0 * x), 0.0, 1.0);
 		}
 		double level;
 		if (precipitation <= t.lightRain) {

@@ -7,8 +7,10 @@ import dev.romoslayer.stormcell.compat.SeasonfallBridge;
 import dev.romoslayer.stormcell.config.StormcellConfig;
 import dev.romoslayer.stormcell.mc.Versioned;
 import dev.romoslayer.stormcell.persist.WeatherState;
+import dev.romoslayer.stormcell.rain.RainMapSync;
 import dev.romoslayer.stormcell.sync.ClientWeatherView;
 import dev.romoslayer.stormcell.sync.PlayerWeatherSync;
+import dev.romoslayer.stormcell.world.DistantThunder;
 import dev.romoslayer.stormcell.world.GroundTemperature;
 import dev.romoslayer.stormcell.world.StormcellLevel;
 import java.nio.file.Path;
@@ -50,6 +52,8 @@ public final class WeatherManager {
 		GroundTemperature.setServerThread(this.server.getRunningThread());
 		BiomeClimate.clearCache();
 		SeasonfallBridge.reset();
+		RainMapSync.reset();
+		DistantThunder.reset();
 		DaybreakBridge.reset();
 		this.refreshManagedLevels();
 	}
@@ -64,6 +68,8 @@ public final class WeatherManager {
 		ClientWeatherView.clear();
 		GroundTemperature.setServerThread(null);
 		SeasonfallBridge.reset();
+		RainMapSync.reset();
+		DistantThunder.reset();
 		DaybreakBridge.reset();
 	}
 
@@ -76,6 +82,8 @@ public final class WeatherManager {
 			managed.weather().tick(advance);
 		}
 		this.sync.tick(this.server);
+		RainMapSync.tick(this.server);
+		DistantThunder.tick(this.server);
 		if (++this.ticksSinceSave >= StormcellConfig.get().general.autosaveIntervalTicks) {
 			this.ticksSinceSave = 0;
 			this.saveAll(false);
@@ -85,6 +93,8 @@ public final class WeatherManager {
 	public void configReloaded() {
 		BiomeClimate.clearCache();
 		SeasonfallBridge.reset();
+		RainMapSync.reset();
+		DistantThunder.reset();
 		DaybreakBridge.reset();
 		this.warnedDimensions.clear();
 		this.refreshManagedLevels();

@@ -9,11 +9,13 @@
 	"icon": "assets/${mod_id}/icon.png",
 	"environment": "*",
 	"entrypoints": {
-		"main": ["dev.romoslayer.stormcell.fabric.StormcellFabric"]
+		"main": ["dev.romoslayer.stormcell.fabric.StormcellFabric"],
+		"client": ["dev.romoslayer.stormcell.fabric.StormcellFabricClient"]
 	},
 	"mixins": [
 		"${mod_id}.mixins.json",
 		"${mod_id}.bed.mixins.json",
+		"${mod_id}.client.mixins.json",
 		"${mod_id}.fabric.mixins.json"
 	],
 	"depends": {

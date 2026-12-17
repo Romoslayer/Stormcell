@@ -45,6 +45,17 @@ loom {
             if (project.hasProperty('quickPlay')) {
                 programArgs('--quickPlaySingleplayer', project.property('quickPlay') as String)
             }
+            // -PquickPlayServer=<host:port>: join that server straight away; -PclientName=<name>: the player's name
+            if (project.hasProperty('quickPlayServer')) {
+                programArgs('--quickPlayMultiplayer', project.property('quickPlayServer') as String)
+            }
+            if (project.hasProperty('clientName')) {
+                programArgs('--username', project.property('clientName') as String)
+            }
+            // -PdevRainTiming: log what drawing rain costs (see RainTiming)
+            if (project.hasProperty('devRainTiming')) {
+                vmArg('-Dstormcell.devRainTiming=true')
+            }
         }
         server {
             server()

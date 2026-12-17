@@ -87,6 +87,10 @@ public final class StormcellConfig {
 			What unmodified clients are shown. A client can only display one rain strength and one thunder strength, so
 			each player is sent the values for the spot they are standing in, eased in gradually.""")
 	public Client client = new Client();
+	@Comment("""
+			Only read by games (clients) that have Stormcell installed, when they play on a server that has it too: rain
+			is then drawn where it is actually falling instead of at one strength everywhere on screen.""")
+	public Rendering rendering = new Rendering();
 	@Comment("Things in the world that react to the local weather instead of a world-wide flag.")
 	public Gameplay gameplay = new Gameplay();
 	@Comment("Trade simulation detail for server performance.")
@@ -515,7 +519,8 @@ public final class StormcellConfig {
 	public static final class Client {
 		@Comment("""
 				Rain strength (0 to 1) shown at each step of the intensity scale; values in between are blended. Below
-				the drizzle threshold nothing is shown, matching where the server stops treating a spot as rainy.""")
+				the drizzle threshold (where the server stops treating a spot as rainy) the rain thins out to nothing
+				over edgeFadeWidth.""")
 		@Range(min = 0, max = 1)
 		public double rainLevelAtDrizzle = 0.2;
 		@Range(min = 0, max = 1)
@@ -529,12 +534,46 @@ public final class StormcellConfig {
 				and fades in from the heavy rain threshold.""")
 		@Range(min = 0, max = 1)
 		public double thunderLevelAtThunderstorm = 0.6;
+		@Comment("""
+				How far below the drizzle threshold (in intensity) the rain keeps thinning out before it is gone, so the
+				edge of a storm trails off instead of switching off: 0.1 is roughly the last 50-100 blocks of a storm.
+				Only the client's display is affected (faint drops, no rain sound); the server already counts the spot as
+				dry. 0 stops the rain right at the drizzle threshold.""")
+		@Range(min = 0, max = 1)
+		public double edgeFadeWidth = 0.1;
 		@Comment("Largest change in a player's rain or thunder strength per tick (0.005 = 10 seconds from clear to full).")
 		@Range(min = 0.0005, max = 1)
 		public double transitionPerTick = 0.005;
 		@Comment("Ticks between working out what each player should see. The display still eases every tick.")
 		@Range(min = 1, max = 100)
 		public int targetRefreshTicks = 10;
+		@Comment("""
+				Send players whose game also has Stormcell a small map of the rain around them (about 530 bytes a
+				second), so their game draws rain where it is falling and a passing storm's edge can be seen moving.
+				Players with a vanilla game are never sent one.""")
+		public boolean sendRainMaps = true;
+		@Comment("""
+				Thunder is heard from afar, before the storm arrives: players too far away to see a strike (beyond their
+				view distance) hear a rumble from its direction, quieter and deeper the further off, delayed by the time
+				sound takes to get there. Works with vanilla games too.""")
+		public boolean distantThunder = true;
+		@Comment("How far away (blocks) a strike can still be heard as distant thunder.")
+		@Range(min = 0, max = 10000)
+		public int distantThunderRange = 1500;
+		@Comment("Ticks between two rain maps for a player (sooner when they move far). The game blends between them.")
+		@Range(min = 5, max = 100)
+		public int rainMapRefreshTicks = 20;
+	}
+
+	public static final class Rendering {
+		@Comment("Draw rain where it is falling, from the server's rain map. When false, rain is drawn as in vanilla.")
+		public boolean drawRainWhereItFalls = true;
+		@Comment("""
+				How far from the camera rain is drawn, in blocks, while it comes from the rain map (vanilla draws 3 to 10,
+				see the Weather Radius video option on 26.x), so the edge of a storm can be seen from outside it. Beyond 12
+				blocks the rain is drawn as fewer, wider streaks, which keeps the cost low.""")
+		@Range(min = 16, max = 64)
+		public int rainDrawDistance = 48;
 	}
 
 	public static final class Gameplay {

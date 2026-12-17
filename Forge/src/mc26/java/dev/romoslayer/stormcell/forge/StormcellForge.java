@@ -24,6 +24,7 @@ import net.minecraftforge.fml.loading.FMLPaths;
 public final class StormcellForge {
 	public StormcellForge(FMLJavaModLoadingContext context) {
 		Stormcell.init(new ForgePlatform());
+		ForgeRainMaps.init();
 		// Forge 26.x events carry their own bus; listeners are added rather than annotated
 		ServerStartedEvent.BUS.addListener(event -> Stormcell.onServerStarted(event.getServer()));
 		ServerStoppingEvent.BUS.addListener(event -> Stormcell.onServerStopping(event.getServer()));

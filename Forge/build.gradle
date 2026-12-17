@@ -17,7 +17,7 @@ if (generation == 'mc20') {
 // "26.2-65.1.3" -> "65", "1.21.1-52.1.16" -> "52": the Forge major version, which mods.toml's ranges use
 def forgeMajor = forge_version.tokenize('-')[1].tokenize('.')[0]
 // The shared mixins only: the bed checks are Forge events here (see StormcellForge), so stormcell.bed.mixins.json is left out
-def mixinConfigs = "${mod_id}.mixins.json"
+def mixinConfigs = "${mod_id}.mixins.json,${mod_id}.client.mixins.json"
 def refmap = "${mod_id}.refmap.json"
 
 if (generation == 'mc20') {
@@ -33,6 +33,19 @@ if (generation == 'mc20') {
                 if (project.hasProperty('quickPlay')) {
                     programArgument '--quickPlaySingleplayer'
                     programArgument(project.property('quickPlay') as String)
+                }
+                // -PquickPlayServer=<host:port> joins that server, -PclientName=<name> names the player,
+                // -PdevRainTiming logs what drawing rain costs (RainTiming)
+                if (project.hasProperty('quickPlayServer')) {
+                    programArgument '--quickPlayMultiplayer'
+                    programArgument(project.property('quickPlayServer') as String)
+                }
+                if (project.hasProperty('clientName')) {
+                    programArgument '--username'
+                    programArgument(project.property('clientName') as String)
+                }
+                if (project.hasProperty('devRainTiming')) {
+                    systemProperty 'stormcell.devRainTiming', 'true'
                 }
             }
             server {
@@ -51,7 +64,7 @@ if (generation == 'mc20') {
     // Forge 1.20.x runs on SRG names, so the mixins need a refmap
     mixin {
         add sourceSets.main, refmap
-        config mixinConfigs
+        mixinConfigs.tokenize(',').each { config it }
     }
 
     dependencies {
@@ -75,6 +88,17 @@ if (generation == 'mc20') {
                 // -PquickPlay=<world>: open that single-player world straight away
                 if (project.hasProperty('quickPlay')) {
                     args '--quickPlaySingleplayer', project.property('quickPlay') as String
+                }
+                // -PquickPlayServer=<host:port> joins that server, -PclientName=<name> names the player,
+                // -PdevRainTiming logs what drawing rain costs (RainTiming)
+                if (project.hasProperty('quickPlayServer')) {
+                    args '--quickPlayMultiplayer', project.property('quickPlayServer') as String
+                }
+                if (project.hasProperty('clientName')) {
+                    args '--username', project.property('clientName') as String
+                }
+                if (project.hasProperty('devRainTiming')) {
+                    jvmArgs '-Dstormcell.devRainTiming=true'
                 }
             }
             register('server') {
@@ -122,7 +146,7 @@ processResources {
     }
     if (generation == 'mc20') {
         // Point the mixin config at the refmap the annotation processor writes
-        filesMatching(mixinConfigs) {
+        filesMatching(mixinConfigs.tokenize(',')) {
             filter { it.replace('"package":', "\"refmap\": \"${refmap}\",\n\t\"package\":") }
         }
     }

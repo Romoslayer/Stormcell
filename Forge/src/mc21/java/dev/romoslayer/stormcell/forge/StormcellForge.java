@@ -22,6 +22,7 @@ import net.minecraftforge.fml.loading.FMLPaths;
 public final class StormcellForge {
 	public StormcellForge(FMLJavaModLoadingContext context) {
 		Stormcell.init(new ForgePlatform());
+		ForgeRainMaps.init();
 		MinecraftForge.EVENT_BUS.addListener((ServerStartedEvent event) -> Stormcell.onServerStarted(event.getServer()));
 		MinecraftForge.EVENT_BUS.addListener((ServerStoppingEvent event) -> Stormcell.onServerStopping(event.getServer()));
 		MinecraftForge.EVENT_BUS.addListener((TickEvent.ServerTickEvent event) -> {

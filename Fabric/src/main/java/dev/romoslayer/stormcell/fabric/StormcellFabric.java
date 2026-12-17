@@ -14,6 +14,7 @@ public final class StormcellFabric implements ModInitializer {
 	@Override
 	public void onInitialize() {
 		Stormcell.init(new FabricPlatform());
+		FabricRainMaps.init();
 		ServerLifecycleEvents.SERVER_STARTED.register(Stormcell::onServerStarted);
 		ServerLifecycleEvents.SERVER_STOPPING.register(Stormcell::onServerStopping);
 		ServerTickEvents.END_SERVER_TICK.register(Stormcell::onServerTickEnd);
